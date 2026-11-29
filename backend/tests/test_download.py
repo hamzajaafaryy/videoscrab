@@ -26,8 +26,8 @@ def test_download_rejects_format_not_returned_by_extractor(monkeypatch):
         json={"url": "https://video.example/watch/1", "format_id": "999"},
     )
 
-    assert response.status_code == 400
-    assert "no longer available" in response.json()["detail"]
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "FORMAT_UNAVAILABLE"
 
 
 def test_download_returns_temporary_file_and_cleans_it(monkeypatch, tmp_path):
