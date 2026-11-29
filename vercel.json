@@ -17,7 +17,6 @@
       "root": "backend/",
       "runtime": "container",
       "entrypoint": "Dockerfile",
-      "memory": 2048,
       "maxDuration": 300
     }
   },
