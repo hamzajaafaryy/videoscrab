@@ -236,7 +236,7 @@ def download_public_video(url: str, format_id: str, selected: dict, output_dir: 
         selector, postprocessors, merge, expected_ext = "bestaudio[ext=m4a]/bestaudio/best", [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a", "preferredquality": "192"}], "m4a", ".m4a"
     else:
         if selected.get("has_video"):
-            selector = f"{format_id}+bestaudio/{format_id}/best"
+            selector = "best" if selected.get("direct") and format_id == "best" else f"{format_id}+bestaudio/{format_id}/best"
             postprocessors, merge, expected_ext = [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}], "mp4", ".mp4"
         else:
             selector = format_id
