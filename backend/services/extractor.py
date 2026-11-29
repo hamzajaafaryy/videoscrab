@@ -14,7 +14,7 @@ logger = logging.getLogger("videograbber.extractor")
 
 
 def _safe_error_summary(exc: Exception) -> str:
-    return re.sub(r"https?://\\S+", "[source-url]", str(exc))[:300]
+    return re.sub(r"https?://\S+", "[source-url]", str(exc))[:300]
 
 
 class UnsafeUrlError(Exception):
