@@ -114,7 +114,7 @@ def _extract(url: str) -> dict:
     for item in info.get("formats") or []:
         if item.get("has_drm") or not item.get("url"):
             continue
-        format_id = str(item.get("format_id") or ("direct" if item.get("direct") or info.get("direct") else ""))
+        format_id = str(item.get("format_id") or ("best" if item.get("direct") or info.get("direct") else ""))
         if not format_id or format_id in seen_ids:
             continue
         seen_ids.add(format_id)
