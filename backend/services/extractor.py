@@ -28,7 +28,7 @@ class ExtractionError(Exception):
 
 
 def _safe_error_summary(exc: Exception) -> str:
-    return re.sub(r"https?://\\S+", "[source-url]", str(exc))[:300]
+    return re.sub(r"https?://\S+", "[source-url]", str(exc))[:300]
 
 
 def _classify_download_error(exc: Exception) -> ExtractionError:
