@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from routers import analyze, download
 
-app = FastAPI(title="VideoGrabber API", version="1.0.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="VideoGrabber API", version="1.1.0", docs_url=None, redoc_url=None)
 origins = [x.strip() for x in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -20,7 +20,10 @@ app.add_middleware(
 
 @app.middleware("http")
 async def protect_processing_endpoints(request: Request, call_next):
-    if request.url.path in {"/api/analyze", "/api/download"}:
+    protected = request.url.path in {
+        "/api/analyze", "/api/download", "/api/prepare-download",
+    } or request.url.path.startswith("/api/file/")
+    if protected:
         expected = os.getenv("VIDEO_API_TOKEN", "")
         supplied = request.headers.get("Authorization", "")
         if not expected:
