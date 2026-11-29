@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import logging
 import re
 import socket
 from pathlib import Path
@@ -13,14 +14,47 @@ from yt_dlp.utils import DownloadError
 VIDEO_EXTS = {"mp4", "webm", "mkv", "mov", "m4v", "avi", "ts", "m3u8", "mpd"}
 AUDIO_EXTS = {"mp3", "m4a", "aac", "opus", "ogg", "wav", "flac", "weba"}
 RESOLUTIONS = (2160, 1440, 1080, 720, 480, 360)
+logger = logging.getLogger("videograbber.extractor")
 
 
 class UnsafeUrlError(Exception):
-    pass
+    code = "INVALID_VIDEO_URL"
 
 
 class ExtractionError(Exception):
-    pass
+    def __init__(self, message: str, code: str = "EXTRACTOR_ERROR"):
+        super().__init__(message)
+        self.code = code
+
+
+def _safe_error_summary(exc: Exception) -> str:
+    return re.sub(r"https?://\\S+", "[source-url]", str(exc))[:300]
+
+
+def _classify_download_error(exc: Exception) -> ExtractionError:
+    message = str(exc).lower()
+    if any(term in message for term in ("drm", "widevine", "playready", "fairplay", "encrypted media", "protected content", "content protection")):
+        return ExtractionError("This video appears to use DRM or encrypted media and is not supported.", "DRM_PROTECTED")
+    if "sign in to confirm you're not a bot" in message or "confirm you're not a bot" in message:
+        return ExtractionError("The source is temporarily blocking automated requests. Try again later.", "SOURCE_RATE_LIMITED")
+    if any(term in message for term in ("login required", "log in", "sign in", "authentication required", "cookies", "members-only", "private video", "not authorized", "http error 401", "http error 403")):
+        return ExtractionError("This video requires an account, permission, or access that VideoGrabber cannot provide.", "AUTHENTICATION_REQUIRED")
+    if any(term in message for term in ("timed out", "timeout", "connection reset", "connection refused", "temporary failure", "name or service not known", "network is unreachable", "http error 5")):
+        return ExtractionError("The source could not be reached. Check the link and try again.", "NETWORK_ERROR")
+    if "unsupported url" in message or "no suitable extractor" in message:
+        return ExtractionError("This website or video format is not supported by the current extractor.", "UNSUPPORTED_STREAM")
+    return ExtractionError("The video could not be analyzed by the current extractor.", "EXTRACTOR_ERROR")
+
+
+def _run_extractor(url: str, force_generic: bool = False) -> dict | None:
+    options = {
+        "quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True,
+        "socket_timeout": 20, "retries": 2, "extractor_retries": 2, "ignoreerrors": False,
+    }
+    if force_generic:
+        options["force_generic_extractor"] = True
+    with YoutubeDL(options) as ydl:
+        return ydl.extract_info(url, download=False)
 
 
 async def validate_public_url(url: str) -> None:
@@ -46,22 +80,23 @@ async def validate_public_url(url: str) -> None:
 
 
 def _extract(url: str) -> dict:
-    options = {
-        "quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True,
-        "socket_timeout": 20, "retries": 2, "extractor_retries": 2,
-    }
     try:
-        with YoutubeDL(options) as ydl:
-            info = ydl.extract_info(url, download=False)
+        info = _run_extractor(url)
     except DownloadError as exc:
-        message = str(exc).lower()
-        if "sign in to confirm you're not a bot" in message or "confirm you're not a bot" in message:
-            raise ExtractionError("The source is temporarily blocking automated requests. Try again later.") from exc
-        if any(x in message for x in ("private", "login required", "members-only", "drm", "http error 401", "http error 403")):
-            raise ExtractionError("This video is private, restricted, or otherwise inaccessible.") from exc
-        raise ExtractionError("This website or video is not currently supported.") from exc
-    if not info or info.get("is_live"):
-        raise ExtractionError("This video is not available for download.")
+        primary_error = _classify_download_error(exc)
+        if primary_error.code not in {"UNSUPPORTED_STREAM", "EXTRACTOR_ERROR"}:
+            logger.warning("video_extract_failed code=%s reason=%s", primary_error.code, _safe_error_summary(exc))
+            raise primary_error from exc
+        logger.info("video_extract_retry strategy=generic reason=%s", primary_error.code)
+        try:
+            info = _run_extractor(url, force_generic=True)
+        except DownloadError:
+            logger.warning("video_extract_failed code=%s strategy=generic", primary_error.code)
+            raise primary_error from exc
+    if not info:
+        raise ExtractionError("The source did not return video information.", "UNSUPPORTED_STREAM")
+    if info.get("is_live"):
+        raise ExtractionError("Live streams are not available for download.", "UNSUPPORTED_STREAM")
 
     video_ext = (info.get("video_ext") or "").lower()
     audio_ext = (info.get("audio_ext") or "").lower()
@@ -106,6 +141,11 @@ def _extract(url: str) -> dict:
             "requires_merge": False,
         })
 
+    if not streams:
+        if info.get("has_drm"):
+            raise ExtractionError("This video appears to be DRM-protected or encrypted and cannot be downloaded.", "DRM_PROTECTED")
+        raise ExtractionError("The source did not expose a downloadable audio or video stream.", "UNSUPPORTED_STREAM")
+
     curated = []
     video_streams = [f for f in streams if f["has_video"]]
     if video_streams:
@@ -142,6 +182,7 @@ def _extract(url: str) -> dict:
         stream["category"] = "raw"
         curated.append(stream)
 
+    logger.info("video_extract_success extractor=%s formats=%s", info.get("extractor_key") or info.get("extractor") or "unknown", len(curated))
     return {
         "id": str(info.get("id", "")), "title": info.get("title") or "Untitled video",
         "uploader": info.get("uploader") or info.get("channel") or info.get("creator"),
@@ -207,4 +248,6 @@ def download_public_video(url: str, format_id: str, selected: dict, output_dir: 
             raise ExtractionError("The file exceeds the 500 MB limit.")
         return str(result)
     except DownloadError as exc:
-        raise ExtractionError("The selected format could not be downloaded. Try another available format.") from exc
+        classified = _classify_download_error(exc)
+        logger.warning("video_download_failed code=%s reason=%s", classified.code, _safe_error_summary(exc))
+        raise classified from exc
