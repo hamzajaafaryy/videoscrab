@@ -13,7 +13,7 @@ export async function GET(_request: NextRequest, context: Context) {
   const token = process.env.VIDEO_API_TOKEN;
   if (!api || !token) return NextResponse.json({ error: "Download service is not configured." }, { status: 503 });
   try {
-    const upstream = await fetch(new URL(`/api/file/${ticketId}`, api), {
+    const upstream = await fetch(`${api.replace(/\/$/, "")}/api/file/${ticketId}`, {
       headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(300_000),
     });
     if (!upstream.ok) {
