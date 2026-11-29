@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import {
   ArrowDownToLine, ArrowRight, Check, ChevronDown, CircleHelp, Clipboard,
   Download, FileAudio2, FileVideo2, Link2, LoaderCircle, Menu, ShieldCheck, Sparkles, X,
@@ -232,7 +233,7 @@ export default function HomePage() {
   </main>;
 }
 
-const subtleButton: React.CSSProperties = {
+const subtleButton: CSSProperties = {
   display: "inline-flex", alignItems: "center", gap: 5, border: 0, background: "transparent",
   color: "inherit", cursor: "pointer", font: "inherit", padding: "4px 0",
 };
