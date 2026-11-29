@@ -74,7 +74,9 @@ def _extract(url: str) -> dict:
         vcodec, acodec = item.get("vcodec"), item.get("acodec")
         direct = bool(item.get("direct") or info.get("direct"))
         has_video = (vcodec not in (None, "none")) or direct and (video_ext in VIDEO_EXTS or ext in VIDEO_EXTS or bool(item.get("height")))
-        has_audio = (acodec not in (None, "none")) or direct and audio_ext in AUDIO_EXTS
+        has_audio = (acodec not in (None, "none")) or direct and (
+            audio_ext in AUDIO_EXTS or (ext in {"mp4", "webm", "mkv", "mov", "m4v", "avi"} and bool(has_video))
+        )
         if direct and not has_video and not has_audio:
             has_video = ext in VIDEO_EXTS
             has_audio = ext in AUDIO_EXTS
@@ -99,7 +101,7 @@ def _extract(url: str) -> dict:
             "resolution": f"{info.get('height')}p" if info.get("height") else ("Video" if is_video else "Audio only"),
             "height": info.get("height"), "filesize": info.get("filesize"),
             "vcodec": info.get("vcodec"), "acodec": info.get("acodec"),
-            "fps": info.get("fps"), "has_audio": not is_video, "has_video": is_video,
+            "fps": info.get("fps"), "has_audio": (info.get("acodec") not in (None, "none")) or (info.get("audio_ext") in AUDIO_EXTS) or direct_ext in {"mp4", "webm", "mkv", "mov", "m4v", "avi"}, "has_video": is_video,
             "direct": True, "category": "raw", "label": f"Direct {direct_ext.upper()}",
             "requires_merge": False,
         })
@@ -131,8 +133,8 @@ def _extract(url: str) -> dict:
                 "ext": "mp4", "has_audio": True,
                 "requires_merge": not best["has_audio"],
             })
-    audio_streams = [f for f in streams if f["has_audio"] and not f["has_video"]]
-    if streams:
+    audio_streams = [f for f in streams if f["has_audio"]]
+    if audio_streams:
         curated.extend([
             {"format_id": "preset:audio_mp3", "ext": "mp3", "resolution": "192 kbps",
              "height": None, "filesize": None, "vcodec": "none", "acodec": "MP3",
