@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   const token = process.env.VIDEO_API_TOKEN;
   if (!api || !token) return NextResponse.json({ error: "Video analysis service is not configured yet. Please try again later." }, { status: 503 });
   try {
-    const upstream = await fetch(new URL("/api/analyze", api), {
+    const upstream = await fetch(`${api.replace(/\/$/, "")}/api/analyze`, {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ url: parsed.data.url }), signal: AbortSignal.timeout(60_000), cache: "no-store",
     });
