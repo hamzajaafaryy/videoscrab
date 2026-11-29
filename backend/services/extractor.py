@@ -114,6 +114,7 @@ def _extract(url: str) -> dict:
             "has_audio": True, "has_video": True, "direct": False, "category": "video",
             "label": "Best quality · MP4", "requires_merge": True,
         })
+        seen_heights = set()
         for height in RESOLUTIONS:
             candidates = [f for f in video_streams if 0 < (f["height"] or 0) <= height]
             if not candidates:
@@ -121,8 +122,9 @@ def _extract(url: str) -> dict:
             if not candidates:
                 continue
             best = max(candidates, key=lambda f: (f["height"] or 0, bool(f["has_audio"]), f["filesize"] or 0))
-            if any(x["height"] == best["height"] for x in curated):
+            if best["height"] in seen_heights:
                 continue
+            seen_heights.add(best["height"])
             curated.append({
                 **best, "format_id": f"preset:video:{best['height'] or height}",
                 "category": "video", "label": f"{best['height'] or height}p · MP4",
@@ -178,7 +180,7 @@ def download_public_video(url: str, format_id: str, selected: dict, output_dir: 
         merge, expected_ext = "mp4", ".mp4"
     elif format_id.startswith("preset:video:"):
         height = int(format_id.rsplit(":", 1)[1])
-        selector, postprocessors, merge, expected_ext = f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best", [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}], "mp4", ".mp4"
+        selector, postprocessors, merge, expected_ext = f"bestvideo[height<={height}]+bestaudio/best[height<={height}]", [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}], "mp4", ".mp4"
     elif format_id == "preset:audio_mp3":
         selector, postprocessors, merge, expected_ext = "bestaudio/best", [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}], "mp3", ".mp3"
     elif format_id == "preset:audio_m4a":
