@@ -102,3 +102,46 @@ def test_extractor_reports_drm_when_only_drm_formats_exist(monkeypatch):
         assert exc.code == "DRM_PROTECTED"
     else:
         raise AssertionError("Expected DRM-protected media to be rejected")
+
+def test_extractor_uses_generic_fallback_for_unsupported_primary(monkeypatch):
+    from yt_dlp.utils import DownloadError
+
+    calls = []
+
+    class FallbackYoutubeDL:
+        def __init__(self, options):
+            self.generic = bool(options.get("force_generic_extractor"))
+            calls.append(self.generic)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def extract_info(self, url, download=False):
+            if not self.generic:
+                raise DownloadError("Unsupported URL")
+            return {
+                "id": "direct",
+                "title": "Direct sample",
+                "extractor_key": "Generic",
+                "formats": [
+                    {
+                        "format_id": "mp4-720",
+                        "url": "https://cdn.example/sample.mp4",
+                        "ext": "mp4",
+                        "height": 720,
+                        "vcodec": "avc1",
+                        "acodec": "mp4a",
+                        "protocol": "https",
+                    }
+                ],
+            }
+
+    monkeypatch.setattr(extractor, "YoutubeDL", FallbackYoutubeDL)
+
+    result = extractor._extract("https://video.example/sample")
+
+    assert calls == [False, True]
+    assert result["formats"][0]["format_id"] == "mp4-720"
