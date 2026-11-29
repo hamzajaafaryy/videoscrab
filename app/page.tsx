@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState } from "react";
 import { ArrowDownToLine, ArrowRight, Check, ChevronDown, CircleHelp, Clock3, Download, FileVideo2, Link2, LoaderCircle, Menu, ShieldCheck, Sparkles, X } from "lucide-react";
 
@@ -52,7 +54,7 @@ export default function HomePage() {
 
   return <main>
     <header className="site-header">
-      <a className="brand" href="/" aria-label="VideoGrabber home"><span className="brand-mark"><ArrowDownToLine size={22} strokeWidth={2.8}/></span><span>video<span className="brand-accent">grabber</span></span></a>
+      <a className="brand" href="/" aria-label="VideoGrabber home"><span className="brand-mark"><ArrowDownToLine size={22} strokeWidth={2.8}/></span><span>video<span className="brand-accent">grabber</span></span></Link>
       <nav className={menuOpen ? "nav-links nav-open" : "nav-links"}>
         <a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
         <a href="#supported" onClick={() => setMenuOpen(false)}>Supported sites</a>
@@ -122,6 +124,6 @@ export default function HomePage() {
       </div>
     </section>
 
-    <footer className="site-footer"><a className="brand" href="/"><span className="brand-mark"><ArrowDownToLine size={20}/></span><span>video<span className="brand-accent">grabber</span></span></a><p>Save what you have permission to keep.</p><div><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto: support@videograbber.example">Contact</a></div><small>© {new Date().getFullYear()} VideoGrabber. All rights reserved.</small></footer>
+    <footer className="site-footer"><Link className="brand" href="/"><span className="brand-mark"><ArrowDownToLine size={20}/></span><span>video<span className="brand-accent">grabber</span></span></Link><p>Save what you have permission to keep.</p><div><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto: support@videograbber.example">Contact</a></div><small>© {new Date().getFullYear()} VideoGrabber. All rights reserved.</small></footer>
   </main>;
 }
