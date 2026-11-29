@@ -1,11 +1,15 @@
 import asyncio
 import ipaddress
+import logging
 import socket
 from pathlib import Path
 from urllib.parse import urlparse
 
 from yt_dlp import YoutubeDL
 from yt_dlp.utils import DownloadError
+
+
+logger = logging.getLogger("videograbber.extractor")
 
 
 class UnsafeUrlError(Exception):
@@ -119,7 +123,7 @@ def _classify_download_error(exc: Exception) -> ExtractionError:
     )
 
 
-def _extract(url: str) -> dict:
+def _run_extractor(url: str, force_generic: bool = False) -> dict | None:
     options = {
         "quiet": True,
         "no_warnings": True,
@@ -130,11 +134,26 @@ def _extract(url: str) -> dict:
         "extractor_retries": 1,
         "ignoreerrors": False,
     }
+    if force_generic:
+        options["force_generic_extractor"] = True
+    with YoutubeDL(options) as ydl:
+        return ydl.extract_info(url, download=False)
+
+
+def _extract(url: str) -> dict:
     try:
-        with YoutubeDL(options) as ydl:
-            info = ydl.extract_info(url, download=False)
+        info = _run_extractor(url)
     except DownloadError as exc:
-        raise _classify_download_error(exc) from exc
+        primary_error = _classify_download_error(exc)
+        if primary_error.code not in {"UNSUPPORTED_STREAM", "EXTRACTOR_ERROR"}:
+            logger.warning("video_extract_failed code=%s reason=%s", primary_error.code, str(exc)[:400])
+            raise primary_error from exc
+        logger.info("video_extract_retry strategy=generic reason=%s", primary_error.code)
+        try:
+            info = _run_extractor(url, force_generic=True)
+        except DownloadError:
+            logger.warning("video_extract_failed code=%s strategy=generic", primary_error.code)
+            raise primary_error from exc
 
     if not info:
         raise ExtractionError(
@@ -148,6 +167,16 @@ def _extract(url: str) -> dict:
         )
 
     raw_formats = info.get("formats") or []
+    if not raw_formats and not info.get("has_drm"):
+        # Some generic/direct media URLs expose formats only through the
+        # generic extractor; retry once without bypassing any access controls.
+        try:
+            generic_info = _run_extractor(url, force_generic=True)
+            if generic_info and generic_info.get("formats"):
+                info = generic_info
+                raw_formats = info.get("formats") or []
+        except DownloadError:
+            pass
     has_drm = bool(info.get("has_drm")) or any(
         item.get("has_drm") for item in raw_formats
     )
@@ -218,6 +247,11 @@ def _extract(url: str) -> dict:
         reverse=True,
     )
 
+    logger.info(
+        "video_extract_success extractor=%s formats=%s",
+        info.get("extractor_key") or info.get("extractor") or "unknown",
+        len(formats),
+    )
     return {
         "id": str(info.get("id") or ""),
         "title": info.get("title") or "Untitled video",
@@ -254,6 +288,11 @@ def download_public_video(
         selectors = [f"{format_id}+bestaudio", format_id]
 
     last_error = None
+    logger.info(
+        "video_download_start extractor=%s format_id=%s",
+        selected.get("protocol") or "unknown",
+        format_id,
+    )
     for selector in selectors:
         options = {
             "quiet": True,
@@ -281,7 +320,9 @@ def download_public_video(
             if candidates:
                 # Prefer the largest completed output when yt-dlp leaves an
                 # intermediate file beside the final merged media.
-                return str(max(candidates, key=lambda path: path.stat().st_size))
+                result = max(candidates, key=lambda path: path.stat().st_size)
+                logger.info("video_download_complete bytes=%s", result.stat().st_size)
+                return str(result)
         except DownloadError as exc:
             last_error = exc
             for partial in output.glob("videograbber.*"):
@@ -289,7 +330,9 @@ def download_public_video(
                     partial.unlink(missing_ok=True)
 
     if last_error:
-        raise _classify_download_error(last_error) from last_error
+        classified = _classify_download_error(last_error)
+        logger.warning("video_download_failed code=%s reason=%s", classified.code, str(last_error)[:400])
+        raise classified from last_error
     raise ExtractionError(
         "The download did not produce a playable file.",
         "UNSUPPORTED_STREAM",
