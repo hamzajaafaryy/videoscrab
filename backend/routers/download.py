@@ -1,5 +1,6 @@
 import asyncio
 import shutil
+import secrets
 import tempfile
 import time
 from pathlib import Path
@@ -49,7 +50,7 @@ async def prepare_download(request: PrepareDownloadRequest):
             if not path.is_file():
                 raise ExtractionError("The download did not produce a file.")
             filename = safe_filename(analysis.get("title") or "VideoGrabber-download", path.suffix or ".mp4")
-            ticket_id = __import__("secrets").token_urlsafe(32)
+            ticket_id = secrets.token_urlsafe(32)
             _tickets[ticket_id] = {
                 "path": str(path), "folder": folder, "filename": filename,
                 "expires_at": time.monotonic() + TICKET_TTL_SECONDS,
@@ -123,7 +124,7 @@ async def legacy_download(request: PrepareDownloadRequest):
                 {**selected, "formats": analysis["formats"]}, folder,
             )
             path = Path(file_path)
-            filename = safe_filename(analysis.get("title") or "VideoGrabber-download", path.suffix or ".mp4")
+            filename = f"videograbber-video{path.suffix or '.mp4'}"
             return FileResponse(
                 path, filename=filename, background=BackgroundTask(shutil.rmtree, folder, ignore_errors=True),
                 headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
