@@ -5,8 +5,8 @@ VideoGrabber is a responsive web application for analyzing supported public vide
 ## Stack
 - Next.js App Router + TypeScript
 - FastAPI + yt-dlp
-- FFmpeg (planned for permitted audio/video merging)
-- Temporary server-side download storage (download manager phase)
+- FFmpeg (installed in the backend Docker image for compatible audio/video merging)
+- Temporary server-side download files with automatic cleanup after the response
 
 ## Local development
 
