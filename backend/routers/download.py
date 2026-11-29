@@ -88,15 +88,17 @@ async def download_ticket(ticket_id: str):
         ".ogg": "audio/ogg", ".wav": "audio/wav", ".mov": "video/quicktime",
     }.get(ext, "application/octet-stream")
     async def stream_file():
-        handle = path.open("rb")
+        handle = None
         try:
+            handle = path.open("rb")
             while True:
                 chunk = await asyncio.to_thread(handle.read, 1024 * 1024)
                 if not chunk:
                     break
                 yield chunk
         finally:
-            handle.close()
+            if handle is not None:
+                handle.close()
             shutil.rmtree(ticket["folder"], ignore_errors=True)
 
     headers = {
