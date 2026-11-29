@@ -28,14 +28,15 @@ export async function POST(request: NextRequest) {
   }
 
   const api = process.env.VIDEO_API_URL;
-  if (!api) {
+  const token = process.env.VIDEO_API_TOKEN;
+  if (!api || !token) {
     return NextResponse.json({ error: "Download service is not configured yet." }, { status: 503 });
   }
 
   try {
     const upstream = await fetch(new URL("/api/download", api), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(parsed.data),
       signal: AbortSignal.timeout(300_000),
       cache: "no-store",
