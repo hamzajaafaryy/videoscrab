@@ -64,3 +64,44 @@ def _extract(url: str) -> dict:
 async def analyze_public_video(url: str) -> dict:
     await validate_public_url(url)
     return await asyncio.to_thread(_extract, url)
+
+
+def download_public_video(url: str, format_id: str, selected: dict, output_dir: str) -> str:
+    """Download one selected format into a temporary directory.
+
+    Production workers also need outbound network restrictions to prevent
+    redirect-based SSRF and must run with strict CPU, memory, and time limits.
+    """
+    from pathlib import Path
+
+    output = Path(output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    is_video = bool(selected.get("has_video"))
+    is_audio = bool(selected.get("has_audio"))
+    format_selector = f"{format_id}+bestaudio/best" if is_video and not is_audio else format_id
+    options = {
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        "socket_timeout": 20,
+        "retries": 1,
+        "fragment_retries": 1,
+        "max_filesize": 500 * 1024 * 1024,
+        "outtmpl": str(output / "videograbber.%(ext)s"),
+        "format": format_selector,
+        "merge_output_format": "mp4",
+        "restrictfilenames": True,
+        "overwrites": False,
+    }
+    try:
+        with YoutubeDL(options) as ydl:
+            info = ydl.extract_info(url, download=True)
+            requested = info.get("requested_downloads") or []
+            candidates = [Path(item["filepath"]) for item in requested if item.get("filepath")]
+            candidates.extend(output.glob("videograbber.*"))
+            for candidate in candidates:
+                if candidate.is_file() and not candidate.name.endswith((".part", ".ytdl")):
+                    return str(candidate)
+    except DownloadError as exc:
+        raise ExtractionError("The selected video format could not be downloaded.") from exc
+    raise ExtractionError("The download did not produce a playable file.")
