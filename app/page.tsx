@@ -65,7 +65,7 @@ export default function HomePage() {
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = objectUrl; link.download = "videograbber-video";
-      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(objectUrl);
+      document.body.appendChild(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
     } catch (e) { setDownloadError(e instanceof Error ? e.message : "Download failed. Please try again."); }
     finally { setDownloading(false); }
   }
