@@ -97,6 +97,13 @@ def _extract(url: str) -> dict:
         raise ExtractionError("The source did not return video information.", "UNSUPPORTED_STREAM")
     if info.get("is_live"):
         raise ExtractionError("Live streams are not available for download.", "UNSUPPORTED_STREAM")
+    if not info.get("formats") and not info.get("has_drm"):
+        try:
+            generic_info = _run_extractor(url, force_generic=True)
+            if generic_info and generic_info.get("formats"):
+                info = generic_info
+        except DownloadError:
+            logger.debug("generic extractor retry returned no formats")
 
     video_ext = (info.get("video_ext") or "").lower()
     audio_ext = (info.get("audio_ext") or "").lower()
