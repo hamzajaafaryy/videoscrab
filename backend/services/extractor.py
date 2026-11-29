@@ -124,6 +124,8 @@ def _extract(url: str) -> dict:
             if not candidates:
                 continue
             best = max(candidates, key=lambda f: (f["height"] or 0, bool(f["has_audio"]), f["filesize"] or 0))
+            if not best["height"]:
+                continue
             if best["height"] in seen_heights:
                 continue
             seen_heights.add(best["height"])
@@ -188,10 +190,13 @@ def download_public_video(url: str, format_id: str, selected: dict, output_dir: 
     elif format_id == "preset:audio_m4a":
         selector, postprocessors, merge, expected_ext = "bestaudio[ext=m4a]/bestaudio/best", [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a", "preferredquality": "192"}], "m4a", ".m4a"
     else:
-        stream = next((f for f in selected.get("formats", []) if f["format_id"] == format_id), None)
-        selector = f"{format_id}+bestaudio/{format_id}/best" if selected.get("requires_merge") or stream and stream.get("has_video") and not stream.get("has_audio") else format_id
-        postprocessors, merge = [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}], "mp4" if selected.get("has_video") else (selected.get("ext") or "m4a")
-        expected_ext = ".mp4" if selected.get("has_video") else "." + (selected.get("ext") or "m4a")
+        if selected.get("has_video"):
+            selector = f"{format_id}+bestaudio/{format_id}/best"
+            postprocessors, merge, expected_ext = [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}], "mp4", ".mp4"
+        else:
+            selector = format_id
+            postprocessors, merge = [], selected.get("ext") or "m4a"
+            expected_ext = "." + (selected.get("ext") or "m4a")
     options = {
         "quiet": True, "no_warnings": True, "noplaylist": True, "socket_timeout": 30,
         "retries": 2, "fragment_retries": 2, "max_filesize": 500 * 1024 * 1024,
