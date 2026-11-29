@@ -85,7 +85,7 @@ def _extract(url: str) -> dict:
         height = item.get("height")
         resolution = item.get("resolution") or (f"{height}p" if height else "Audio only" if has_audio else "Video")
         streams.append({
-            "format_id": str(item.get("format_id", "")), "ext": ext or None,
+            "format_id": str(item.get("format_id") or ("direct" if direct else "")), "ext": ext or None,
             "resolution": resolution, "height": height, "filesize": item.get("filesize") or item.get("filesize_approx"),
             "vcodec": vcodec, "acodec": acodec, "fps": item.get("fps"),
             "has_audio": bool(has_audio), "has_video": bool(has_video),
@@ -116,22 +116,13 @@ def _extract(url: str) -> dict:
             "has_audio": True, "has_video": True, "direct": False, "category": "video",
             "label": "Best quality · MP4", "requires_merge": True,
         })
-        seen_heights = set()
-        for height in RESOLUTIONS:
-            candidates = [f for f in video_streams if 0 < (f["height"] or 0) <= height]
-            if not candidates:
-                candidates = [f for f in video_streams if (f["height"] or 0) > height]
-            if not candidates:
-                continue
-            best = max(candidates, key=lambda f: (f["height"] or 0, bool(f["has_audio"]), f["filesize"] or 0))
-            if not best["height"]:
-                continue
-            if best["height"] in seen_heights:
-                continue
-            seen_heights.add(best["height"])
+        available_heights = sorted({f["height"] for f in video_streams if f["height"]}, reverse=True)
+        for height in available_heights:
+            candidates = [f for f in video_streams if f["height"] == height]
+            best = max(candidates, key=lambda f: (bool(f["has_audio"]), f["filesize"] or 0, f["fps"] or 0))
             curated.append({
-                **best, "format_id": f"preset:video:{best['height'] or height}",
-                "category": "video", "label": f"{best['height'] or height}p · MP4",
+                **best, "format_id": f"preset:video:{height}",
+                "category": "video", "label": f"{height}p · MP4",
                 "ext": "mp4", "has_audio": True,
                 "requires_merge": not best["has_audio"],
             })
