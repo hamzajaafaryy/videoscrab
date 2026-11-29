@@ -16,8 +16,7 @@
     "backend": {
       "root": "backend/",
       "runtime": "container",
-      "entrypoint": "Dockerfile",
-      "maxDuration": 300
+      "entrypoint": "Dockerfile"
     }
   },
   "rewrites": [
