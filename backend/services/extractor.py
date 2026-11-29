@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 import logging
+import re
 import socket
 from pathlib import Path
 from urllib.parse import urlparse
@@ -10,6 +11,10 @@ from yt_dlp.utils import DownloadError
 
 
 logger = logging.getLogger("videograbber.extractor")
+
+
+def _safe_error_summary(exc: Exception) -> str:
+    return re.sub(r"https?://\\S+", "[source-url]", str(exc))[:300]
 
 
 class UnsafeUrlError(Exception):
@@ -146,7 +151,7 @@ def _extract(url: str) -> dict:
     except DownloadError as exc:
         primary_error = _classify_download_error(exc)
         if primary_error.code not in {"UNSUPPORTED_STREAM", "EXTRACTOR_ERROR"}:
-            logger.warning("video_extract_failed code=%s reason=%s", primary_error.code, str(exc)[:400])
+            logger.warning("video_extract_failed code=%s reason=%s", primary_error.code, _safe_error_summary(exc))
             raise primary_error from exc
         logger.info("video_extract_retry strategy=generic reason=%s", primary_error.code)
         try:
@@ -331,7 +336,7 @@ def download_public_video(
 
     if last_error:
         classified = _classify_download_error(last_error)
-        logger.warning("video_download_failed code=%s reason=%s", classified.code, str(last_error)[:400])
+        logger.warning("video_download_failed code=%s reason=%s", classified.code, _safe_error_summary(last_error))
         raise classified from last_error
     raise ExtractionError(
         "The download did not produce a playable file.",
