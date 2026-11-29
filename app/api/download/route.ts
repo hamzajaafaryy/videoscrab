@@ -9,6 +9,21 @@ const schema = z.object({
   format_id: z.string().min(1).max(80).regex(/^[A-Za-z0-9+._-]+$/),
 });
 
+function normalizeError(data: unknown) {
+  if (data && typeof data === "object" && "detail" in data) {
+    const detail = (data as { detail?: unknown }).detail;
+    if (detail && typeof detail === "object") {
+      const value = detail as { message?: unknown; code?: unknown };
+      return {
+        error: typeof value.message === "string" ? value.message : "Download failed.",
+        ...(typeof value.code === "string" ? { code: value.code } : {}),
+      };
+    }
+    if (typeof detail === "string") return { error: detail };
+  }
+  return { error: "Download failed. Please try again." };
+}
+
 export async function POST(request: NextRequest) {
   let body: unknown;
   try {
@@ -43,9 +58,9 @@ export async function POST(request: NextRequest) {
     });
 
     if (!upstream.ok) {
-      const error = await upstream.json().catch(() => ({ detail: "Download failed. Please try again." }));
+      const error = await upstream.json().catch(() => null);
       return NextResponse.json(
-        { error: error.detail || error.error || "Download failed. Please try again." },
+        normalizeError(error),
         { status: upstream.status, headers: { "Cache-Control": "no-store" } },
       );
     }
@@ -59,6 +74,9 @@ export async function POST(request: NextRequest) {
     headers.set("X-Content-Type-Options", "nosniff");
     return new NextResponse(upstream.body, { status: 200, headers });
   } catch {
-    return NextResponse.json({ error: "Download service connection failed or timed out." }, { status: 502 });
+    return NextResponse.json(
+      { error: "Download service connection failed or timed out." },
+      { status: 502 },
+    );
   }
 }
