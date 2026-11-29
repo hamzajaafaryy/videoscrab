@@ -12,10 +12,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Only public HTTP and HTTPS links are supported." }, { status: 400 });
   }
   const api = process.env.VIDEO_API_URL;
-  if (!api) return NextResponse.json({ error: "Video analysis service is not configured yet. Please try again later." }, { status: 503 });
+  const token = process.env.VIDEO_API_TOKEN;
+  if (!api || !token) return NextResponse.json({ error: "Video analysis service is not configured yet. Please try again later." }, { status: 503 });
   try {
     const upstream = await fetch(new URL("/api/analyze", api), {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ url: parsed.data.url }), signal: AbortSignal.timeout(30_000), cache: "no-store"
     });
     const data = await upstream.json().catch(() => ({ error: "The analysis service returned an invalid response." }));
