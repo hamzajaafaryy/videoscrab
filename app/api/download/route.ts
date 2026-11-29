@@ -6,7 +6,7 @@ export const maxDuration = 300;
 
 const schema = z.object({
   url: z.string().url().max(2048),
-  format_id: z.string().min(1).max(80).regex(/^[A-Za-z0-9+._-]+$/),
+  format_id: z.string().min(1).max(80).regex(/^[A-Za-z0-9:._+-]+$/),
 });
 
 export async function POST(request: NextRequest) {
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const upstream = await fetch(new URL("/api/download", api), {
+    const upstream = await fetch(`${api.replace(/\/$/, "")}/api/download`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(parsed.data),
