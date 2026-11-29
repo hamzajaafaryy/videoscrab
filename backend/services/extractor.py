@@ -102,9 +102,15 @@ def _extract(url: str) -> dict:
     audio_ext = (info.get("audio_ext") or "").lower()
     direct_ext = Path(urlparse(url).path).suffix.lower().lstrip(".")
     streams = []
+    seen_ids = set()
+    has_drm = bool(info.get("has_drm")) or any(item.get("has_drm") for item in (info.get("formats") or []))
     for item in info.get("formats") or []:
         if item.get("has_drm") or not item.get("url"):
             continue
+        format_id = str(item.get("format_id") or ("direct" if item.get("direct") or info.get("direct") else ""))
+        if not format_id or format_id in seen_ids:
+            continue
+        seen_ids.add(format_id)
         ext = (item.get("ext") or direct_ext or "").lower()
         vcodec, acodec = item.get("vcodec"), item.get("acodec")
         direct = bool(item.get("direct") or info.get("direct"))
@@ -120,7 +126,7 @@ def _extract(url: str) -> dict:
         height = item.get("height")
         resolution = item.get("resolution") or (f"{height}p" if height else "Audio only" if has_audio else "Video")
         streams.append({
-            "format_id": str(item.get("format_id") or ("direct" if direct else "")), "ext": ext or None,
+            "format_id": format_id, "ext": ext or None,
             "resolution": resolution, "height": height, "filesize": item.get("filesize") or item.get("filesize_approx"),
             "vcodec": vcodec, "acodec": acodec, "fps": item.get("fps"),
             "has_audio": bool(has_audio), "has_video": bool(has_video),
@@ -142,7 +148,7 @@ def _extract(url: str) -> dict:
         })
 
     if not streams:
-        if info.get("has_drm"):
+        if has_drm:
             raise ExtractionError("This video appears to be DRM-protected or encrypted and cannot be downloaded.", "DRM_PROTECTED")
         raise ExtractionError("The source did not expose a downloadable audio or video stream.", "UNSUPPORTED_STREAM")
 
