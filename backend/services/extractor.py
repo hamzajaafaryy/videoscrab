@@ -72,7 +72,7 @@ def _extract(url: str) -> dict:
             continue
         ext = (item.get("ext") or direct_ext or "").lower()
         vcodec, acodec = item.get("vcodec"), item.get("acodec")
-        direct = bool(item.get("direct"))
+        direct = bool(item.get("direct") or info.get("direct"))
         has_video = (vcodec not in (None, "none")) or direct and (video_ext in VIDEO_EXTS or ext in VIDEO_EXTS or bool(item.get("height")))
         has_audio = (acodec not in (None, "none")) or direct and audio_ext in AUDIO_EXTS
         if direct and not has_video and not has_audio:
@@ -115,9 +115,9 @@ def _extract(url: str) -> dict:
             "label": "Best quality · MP4", "requires_merge": True,
         })
         for height in RESOLUTIONS:
-            candidates = [f for f in video_streams if (f["height"] or 0) >= height]
+            candidates = [f for f in video_streams if 0 < (f["height"] or 0) <= height]
             if not candidates:
-                candidates = [f for f in video_streams if f["height"] == height]
+                candidates = [f for f in video_streams if (f["height"] or 0) > height]
             if not candidates:
                 continue
             best = max(candidates, key=lambda f: (f["height"] or 0, bool(f["has_audio"]), f["filesize"] or 0))
@@ -175,18 +175,19 @@ def download_public_video(url: str, format_id: str, selected: dict, output_dir: 
     output.mkdir(parents=True, exist_ok=True)
     if format_id == "preset:best_mp4":
         selector, postprocessors = "bestvideo*+bestaudio/best", [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}]
-        merge = "mp4"
+        merge, expected_ext = "mp4", ".mp4"
     elif format_id.startswith("preset:video:"):
         height = int(format_id.rsplit(":", 1)[1])
-        selector, postprocessors, merge = f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best", [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}], "mp4"
+        selector, postprocessors, merge, expected_ext = f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best", [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}], "mp4", ".mp4"
     elif format_id == "preset:audio_mp3":
-        selector, postprocessors, merge = "bestaudio/best", [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}], "mp3"
+        selector, postprocessors, merge, expected_ext = "bestaudio/best", [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}], "mp3", ".mp3"
     elif format_id == "preset:audio_m4a":
-        selector, postprocessors, merge = "bestaudio[ext=m4a]/bestaudio/best", [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a", "preferredquality": "192"}], "m4a"
+        selector, postprocessors, merge, expected_ext = "bestaudio[ext=m4a]/bestaudio/best", [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a", "preferredquality": "192"}], "m4a", ".m4a"
     else:
         stream = next((f for f in selected.get("formats", []) if f["format_id"] == format_id), None)
         selector = f"{format_id}+bestaudio/{format_id}/best" if selected.get("requires_merge") or stream and stream.get("has_video") and not stream.get("has_audio") else format_id
         postprocessors, merge = [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}], "mp4" if selected.get("has_video") else (selected.get("ext") or "m4a")
+        expected_ext = ".mp4" if selected.get("has_video") else "." + (selected.get("ext") or "m4a")
     options = {
         "quiet": True, "no_warnings": True, "noplaylist": True, "socket_timeout": 30,
         "retries": 2, "fragment_retries": 2, "max_filesize": 500 * 1024 * 1024,
@@ -200,7 +201,8 @@ def download_public_video(url: str, format_id: str, selected: dict, output_dir: 
         files = [p for p in output.iterdir() if p.is_file() and not p.name.endswith((".part", ".ytdl"))]
         if not files:
             raise ExtractionError("The download did not produce a file.")
-        result = max(files, key=lambda p: p.stat().st_size)
+        matching = [p for p in files if p.suffix.lower() == expected_ext]
+        result = max(matching or files, key=lambda p: p.stat().st_size)
         if result.stat().st_size > 500 * 1024 * 1024:
             raise ExtractionError("The file exceeds the 500 MB limit.")
         return str(result)
