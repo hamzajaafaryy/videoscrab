@@ -129,7 +129,7 @@ export default function HomePage() {
 
     <section className="supported-section" id="supported">
       <div className="supported-copy"><div className="section-kicker">COMPATIBILITY</div><h2>One place for<br/><span>your video links.</span></h2><p>VideoGrabber uses yt-dlp to support a wide range of public video sources. Compatibility can vary by video, region, and changes made by each platform.</p></div>
-      <div className="platform-grid">{platforms.map((p, i) => <div className="platform-tile" key={p}><span className="platform-symbol">{platformSymbols[p] || "▶"}</span><span>{p}</span><span className="tile-arrow">↗</span></div>)}<div className="platform-tile"><span className="platform-symbol"><FileVideo2/></span><span>Direct MP4</span><span className="tile-arrow">↗</span></div><div className="platform-tile"><span className="platform-symbol">＋</span><span>More supported sites</span><span className="tile-arrow">↗</span></div></div>
+      <div className="platform-grid">{platforms.map((p) => <div className="platform-tile" key={p}><span className="platform-symbol">{platformSymbols[p] || "▶"}</span><span>{p}</span><span className="tile-arrow">↗</span></div>)}<div className="platform-tile"><span className="platform-symbol"><FileVideo2/></span><span>Direct MP4</span><span className="tile-arrow">↗</span></div><div className="platform-tile"><span className="platform-symbol">＋</span><span>More supported sites</span><span className="tile-arrow">↗</span></div></div>
     </section>
 
     <section className="faq-section" id="faq"><div className="section-kicker">GOOD TO KNOW</div><h2>Frequently asked <span>questions.</span></h2>
