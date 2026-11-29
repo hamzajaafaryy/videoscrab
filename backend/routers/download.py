@@ -1,12 +1,12 @@
 import asyncio
-import secrets
 import shutil
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field, HttpUrl
 from starlette.background import BackgroundTask
 
@@ -49,7 +49,7 @@ async def prepare_download(request: PrepareDownloadRequest):
             if not path.is_file():
                 raise ExtractionError("The download did not produce a file.")
             filename = safe_filename(analysis.get("title") or "VideoGrabber-download", path.suffix or ".mp4")
-            ticket_id = secrets.token_urlsafe(32)
+            ticket_id = __import__("secrets").token_urlsafe(32)
             _tickets[ticket_id] = {
                 "path": str(path), "folder": folder, "filename": filename,
                 "expires_at": time.monotonic() + TICKET_TTL_SECONDS,
@@ -86,8 +86,56 @@ async def download_ticket(ticket_id: str):
         ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".opus": "audio/ogg",
         ".ogg": "audio/ogg", ".wav": "audio/wav", ".mov": "video/quicktime",
     }.get(ext, "application/octet-stream")
-    return FileResponse(
-        path, media_type=media_type, filename=ticket["filename"],
-        background=BackgroundTask(shutil.rmtree, ticket["folder"], ignore_errors=True),
-        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
-    )
+    async def stream_file():
+        handle = path.open("rb")
+        try:
+            while True:
+                chunk = await asyncio.to_thread(handle.read, 1024 * 1024)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            handle.close()
+            shutil.rmtree(ticket["folder"], ignore_errors=True)
+
+    headers = {
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(ticket['filename'])}",
+        "Content-Length": str(path.stat().st_size),
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+    return StreamingResponse(stream_file(), media_type=media_type, headers=headers)
+
+
+# Compatibility endpoint for clients using the original one-step API.
+@router.post("/download")
+async def legacy_download(request: PrepareDownloadRequest):
+    url = str(request.url)
+    try:
+        analysis = await analyze_public_video(url)
+        selected = next((item for item in analysis["formats"] if item["format_id"] == request.format_id), None)
+        if not selected:
+            raise HTTPException(status_code=400, detail="That format is no longer available. Analyze the link again.")
+        folder = tempfile.mkdtemp(prefix="videograbber-")
+        try:
+            file_path = await asyncio.to_thread(
+                download_public_video, url, request.format_id,
+                {**selected, "formats": analysis["formats"]}, folder,
+            )
+            path = Path(file_path)
+            filename = safe_filename(analysis.get("title") or "VideoGrabber-download", path.suffix or ".mp4")
+            return FileResponse(
+                path, filename=filename, background=BackgroundTask(shutil.rmtree, folder, ignore_errors=True),
+                headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+            )
+        except Exception:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+    except HTTPException:
+        raise
+    except UnsafeUrlError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except ExtractionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Download failed. Please try another format.")
