@@ -8,7 +8,8 @@ import { ArrowDownToLine, ArrowRight, Check, ChevronDown, CircleHelp, Download, 
 type Format = { format_id: string; ext?: string; resolution?: string; height?: number; filesize?: number; has_audio: boolean; has_video: boolean; protocol?: string; format_note?: string };
 type Analysis = { id: string; title: string; thumbnail?: string; duration?: number; website?: string; webpage_url: string; formats: Format[] };
 
-const platforms = ["YouTube", "TikTok", "Instagram", "Facebook", "X", "Vimeo", "Reddit", "Pinterest", "Twitch", "SoundCloud", "Dailymotion"];\nconst platformSymbols: Record<string, string> = { YouTube: "▶", TikTok: "♪", Instagram: "◎", Facebook: "f", X: "𝕏", Vimeo: "V", Reddit: "r", Pinterest: "P", Twitch: "▣", SoundCloud: "♫", Dailymotion: "▶" };
+const platforms = ["YouTube", "TikTok", "Instagram", "Facebook", "X", "Vimeo", "Reddit", "Pinterest", "Twitch", "SoundCloud", "Dailymotion"];
+const platformSymbols: Record<string, string> = { YouTube: "▶", TikTok: "♪", Instagram: "◎", Facebook: "f", X: "𝕏", Vimeo: "V", Reddit: "r", Pinterest: "P", Twitch: "▣", SoundCloud: "♫", Dailymotion: "▶" };
 
 function prettySize(bytes?: number) {
   if (!bytes) return "Size unavailable";
