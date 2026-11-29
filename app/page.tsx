@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowDownToLine, ArrowRight, Check, ChevronDown, CircleHelp, Download, FileVideo2, Link2, LoaderCircle, Menu, ShieldCheck, Sparkles, X } from "lucide-react";
 
-type Format = { format_id: string; ext?: string; resolution?: string; height?: number; filesize?: number; has_audio: boolean; has_video: boolean };
+type Format = { format_id: string; ext?: string; resolution?: string; height?: number; filesize?: number; has_audio: boolean; has_video: boolean; protocol?: string; format_note?: string };
 type Analysis = { id: string; title: string; thumbnail?: string; duration?: number; website?: string; webpage_url: string; formats: Format[] };
 
-const platforms = ["TikTok", "Instagram", "Facebook", "X", "Vimeo", "Reddit", "Pinterest", "Dailymotion"];
+const platforms = ["YouTube", "TikTok", "Instagram", "Facebook", "X", "Vimeo", "Reddit", "Pinterest", "Twitch", "SoundCloud", "Dailymotion"];
+const platformSymbols: Record<string, string> = { YouTube: "▶", TikTok: "♪", Instagram: "◎", Facebook: "f", X: "𝕏", Vimeo: "V", Reddit: "r", Pinterest: "P", Twitch: "▣", SoundCloud: "♫", Dailymotion: "▶" };
 
 function prettySize(bytes?: number) {
   if (!bytes) return "Size unavailable";
@@ -107,7 +108,7 @@ export default function HomePage() {
           </div>
           <label className="format-label" htmlFor="format-choice">AVAILABLE FORMATS</label>
           <select id="format-choice" value={selected} onChange={(e) => setSelected(e.target.value)}>
-            {analysis.formats.map((f) => <option key={f.format_id} value={f.format_id}>{f.resolution || (f.has_video ? "Video" : "Audio")} · {f.ext || "format"} · {f.has_audio ? "with audio" : f.has_video ? "video only" : "audio"}</option>)}
+            {analysis.formats.map((f) => <option key={f.format_id} value={f.format_id}>{f.resolution || (f.has_video ? "Video" : "Audio")} · {f.ext || "format"} · {f.protocol?.includes("m3u8") ? "HLS" : f.protocol?.includes("dash") ? "DASH" : f.format_note || (f.has_audio ? "with audio" : "video only")}</option>)}
           </select>
           <div className="format-meta"><span>{chosen?.resolution || "Format selected"}</span><span>{prettySize(chosen?.filesize)}</span><span>{chosen?.has_audio ? "Audio included" : "Separate audio may be needed"}</span></div>
           <button className="analyze-btn download-action" onClick={downloadSelected} disabled={!chosen || downloading}>{downloading ? <><LoaderCircle className="spin" size={17}/> Preparing download</> : <><Download size={17}/> Download selected format</>}</button>{downloadError && <div className="error-box" role="alert"><CircleHelp size={17}/>{downloadError}</div>}<div className="notice"><ShieldCheck size={16}/> Only save videos you own or are authorized to download. Private, DRM-protected, and restricted content is not supported.</div>
@@ -129,13 +130,13 @@ export default function HomePage() {
 
     <section className="supported-section" id="supported">
       <div className="supported-copy"><div className="section-kicker">COMPATIBILITY</div><h2>One place for<br/><span>your video links.</span></h2><p>VideoGrabber uses yt-dlp to support a wide range of public video sources. Compatibility can vary by video, region, and changes made by each platform.</p></div>
-      <div className="platform-grid">{platforms.map((p, i) => <div className="platform-tile" key={p}><span className="platform-symbol">{["♪","◎","f","𝕏","V","r","P","▶"][i]}</span><span>{p}</span><span className="tile-arrow">↗</span></div>)}<div className="platform-tile"><span className="platform-symbol"><FileVideo2/></span><span>Direct MP4</span><span className="tile-arrow">↗</span></div><div className="platform-tile"><span className="platform-symbol">＋</span><span>More supported sites</span><span className="tile-arrow">↗</span></div></div>
+      <div className="platform-grid">{platforms.map((p) => <div className="platform-tile" key={p}><span className="platform-symbol">{platformSymbols[p] || "▶"}</span><span>{p}</span><span className="tile-arrow">↗</span></div>)}<div className="platform-tile"><span className="platform-symbol"><FileVideo2/></span><span>Direct MP4</span><span className="tile-arrow">↗</span></div><div className="platform-tile"><span className="platform-symbol">＋</span><span>More supported sites</span><span className="tile-arrow">↗</span></div></div>
     </section>
 
     <section className="faq-section" id="faq"><div className="section-kicker">GOOD TO KNOW</div><h2>Frequently asked <span>questions.</span></h2>
       <div className="faq-list">
         <details><summary>How does VideoGrabber work?<ChevronDown/></summary><p>Paste a public video URL and select Analyze. The extraction service checks whether the source is supported and returns the formats it can access. You can then choose an available quality.</p></details>
-        <details><summary>Which websites are supported?<ChevronDown/></summary><p>VideoGrabber uses yt-dlp and may work with compatible public videos from services such as TikTok, Instagram, Facebook, X, Vimeo, Reddit, Pinterest, and Dailymotion. Support is not guaranteed for every URL.</p></details>
+        <details><summary>Which websites are supported?<ChevronDown/></summary><p>VideoGrabber uses yt-dlp and may work with compatible public videos from services such as YouTube, TikTok, Instagram, Facebook, X, Vimeo, Reddit, Pinterest, Twitch, SoundCloud, and Dailymotion. Support is not guaranteed for every URL.</p></details>
         <details><summary>Can I download private or protected videos?<ChevronDown/></summary><p>No. VideoGrabber does not bypass DRM, login requirements, paywalls, private settings, or other access restrictions. A video must be publicly accessible and you must have permission to download it.</p></details>
         <details><summary>Can I choose 1080p or 4K?<ChevronDown/></summary><p>Available qualities depend on the original video and the formats exposed by its source. The format selector only shows qualities returned by the extractor.</p></details>
         <details><summary>Is VideoGrabber free to use?<ChevronDown/></summary><p>The initial service is designed as a free web tool. Usage limits may apply to protect service reliability and prevent abuse.</p></details>

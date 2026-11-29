@@ -5,8 +5,8 @@ VideoGrabber is a responsive web application for analyzing supported public vide
 ## Stack
 - Next.js App Router + TypeScript
 - FastAPI + yt-dlp
-- FFmpeg (planned for permitted audio/video merging)
-- Temporary server-side download storage (download manager phase)
+- FFmpeg (installed in the backend Docker image for compatible audio/video merging)
+- Temporary server-side download files with automatic cleanup after the response
 
 ## Local development
 
@@ -45,4 +45,4 @@ The app includes metadata, canonical URL, Open Graph and Twitter cards, WebAppli
 - Download job lifecycle, persistent queue, background processing, status polling, cancellation, signed file delivery, and FFmpeg merging are separate implementation phases and are not represented as complete here.
 
 ## Deployment
-Deploy the Next.js frontend to Vercel or another Node.js host. Deploy FastAPI separately to a Python host/container with yt-dlp and FFmpeg installed. Configure `VIDEO_API_URL` as a server-only environment variable and set `ALLOWED_ORIGINS` to the frontend origin. Do not deploy the API as a Vercel Edge Function; extraction requires a persistent worker/runtime suitable for subprocesses and temporary files.
+The repository includes a Vercel Services configuration that deploys the Next.js frontend and the Dockerized FastAPI/yt-dlp/FFmpeg backend in one Vercel project. Set the project Framework Preset to **Services** and add `VIDEO_API_TOKEN` as a sensitive environment variable for Preview and Production. The frontend service receives `VIDEO_API_URL` automatically from its private backend service binding; do not create it manually or expose it with a `NEXT_PUBLIC_` prefix. The backend container listens on Vercel’s `PORT` and uses temporary storage for each download. Keep the backend private behind the service binding.
