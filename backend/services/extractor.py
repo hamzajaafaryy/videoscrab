@@ -2,11 +2,18 @@ import asyncio
 import ipaddress
 import socket
 from urllib.parse import urlparse
+
 from yt_dlp import YoutubeDL
 from yt_dlp.utils import DownloadError
 
-class UnsafeUrlError(Exception): pass
-class ExtractionError(Exception): pass
+
+class UnsafeUrlError(Exception):
+    pass
+
+
+class ExtractionError(Exception):
+    pass
+
 
 async def validate_public_url(url: str) -> None:
     parsed = urlparse(url)
@@ -17,7 +24,7 @@ async def validate_public_url(url: str) -> None:
         raise UnsafeUrlError()
     try:
         records = await asyncio.to_thread(socket.getaddrinfo, host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
-    except socket.gaierror:
+    except (socket.gaierror, OSError):
         raise UnsafeUrlError()
     if not records:
         raise UnsafeUrlError()
@@ -26,6 +33,7 @@ async def validate_public_url(url: str) -> None:
         if not address.is_global:
             raise UnsafeUrlError()
 
+
 def _extract(url: str) -> dict:
     options = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True, "socket_timeout": 15, "retries": 1, "extractor_retries": 1}
     try:
@@ -33,9 +41,13 @@ def _extract(url: str) -> dict:
             info = ydl.extract_info(url, download=False)
     except DownloadError as exc:
         message = str(exc).lower()
-        if any(x in message for x in ("private", "login", "sign in", "members-only", "drm")):
-            raise ExtractionError("This video cannot be accessed or downloaded.")
-        raise ExtractionError("This website or video is not currently supported.")
+        # YouTube's anti-bot challenge is not evidence that a video is private
+        # or requires an account. Keep it distinct from genuine access errors.
+        if "sign in to confirm you're not a bot" in message or "confirm you're not a bot" in message:
+            raise ExtractionError("YouTube is temporarily blocking automated requests from the server. Please try again later.") from exc
+        if any(x in message for x in ("private", "login required", "members-only", "drm", "http error 401", "http error 403")):
+            raise ExtractionError("This video cannot be accessed or downloaded.") from exc
+        raise ExtractionError("This website or video is not currently supported.") from exc
     if not info or info.get("is_live"):
         raise ExtractionError("This video is not available for download.")
     formats = []
@@ -60,6 +72,7 @@ def _extract(url: str) -> dict:
         "webpage_url": info.get("webpage_url") or "",
         "formats": formats
     }
+
 
 async def analyze_public_video(url: str) -> dict:
     await validate_public_url(url)
