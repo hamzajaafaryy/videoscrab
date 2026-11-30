@@ -35,6 +35,8 @@ def _classify_download_error(exc: Exception) -> ExtractionError:
     message = str(exc).lower()
     if any(term in message for term in ("drm", "widevine", "playready", "fairplay", "encrypted media", "protected content", "content protection")):
         return ExtractionError("This video appears to use DRM or encrypted media and is not supported.", "DRM_PROTECTED")
+    if "http error 404" in message or "http error 410" in message:
+        return ExtractionError("This video link could not be found or has expired. Check the URL and try again.", "SOURCE_NOT_FOUND")
     if "sign in to confirm you're not a bot" in message or "confirm you're not a bot" in message:
         return ExtractionError("The source is temporarily blocking automated requests. Try again later.", "SOURCE_RATE_LIMITED")
     if any(term in message for term in ("login required", "log in", "sign in", "authentication required", "cookies", "members-only", "private video", "not authorized", "http error 401", "http error 403")):

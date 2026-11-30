@@ -37,8 +37,19 @@ function prettyDuration(seconds?: number) {
     .map((n, i) => i === 0 && n === 0 ? "" : String(n).padStart(i === 0 ? 1 : 2, "0"))
     .filter(Boolean).join(":");
 }
-function errorMessage(data: any, fallback: string) {
-  return data?.detail || data?.error || fallback;
+function errorMessage(data: unknown, fallback: string) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return fallback;
+  const payload = data as Record<string, unknown>;
+  if (typeof payload.detail === "string" && payload.detail.trim()) return payload.detail;
+  if (Array.isArray(payload.detail)) {
+    const messages = payload.detail.flatMap((item) => {
+      if (!item || typeof item !== "object" || !("msg" in item) || typeof item.msg !== "string") return [];
+      return [item.msg];
+    });
+    if (messages.length) return messages.join(" ");
+  }
+  if (typeof payload.error === "string" && payload.error.trim()) return payload.error;
+  return fallback;
 }
 
 export default function HomePage() {
@@ -62,10 +73,20 @@ export default function HomePage() {
   async function analyze() {
     setError(""); setDownloadError(""); setDownloadStatus(""); setAnalysis(null); setSelected("");
     let parsed: URL;
+    const submittedUrl = url.trim();
+    if (!submittedUrl) { setError("Paste a public video URL to continue."); return; }
+    if (submittedUrl.length > 2048) { setError("This URL is too long. Use a link with 2,048 characters or fewer."); return; }
     try {
-      parsed = new URL(url.trim());
-      if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error();
-    } catch { setError("Please enter a valid public video URL."); return; }
+      parsed = new URL(submittedUrl);
+    } catch { setError("Enter a complete URL, including https://."); return; }
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      setError("Only public HTTP and HTTPS links are supported.");
+      return;
+    }
+    if (parsed.username || parsed.password) {
+      setError("Links containing a username or password are not supported.");
+      return;
+    }
     setLoading(true);
     try {
       const response = await fetch("/api/analyze", {
@@ -145,12 +166,12 @@ export default function HomePage() {
         <label htmlFor="video-url">VIDEO URL</label>
         <div className="url-row">
           <Link2 className="url-icon" size={19}/>
-          <input id="video-url" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && analyze()} placeholder="Paste your video link here..." autoComplete="url"/>
+          <input id="video-url" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && analyze()} placeholder="Paste a video page or direct media link..." autoComplete="url" maxLength={2048}/>
           {url && <button className="clear-btn" aria-label="Clear URL" onClick={clearAll}><X size={17}/></button>}
           <button className="analyze-btn" onClick={analyze} disabled={loading || !url.trim()}>{loading ? <><LoaderCircle className="spin" size={17}/> Analyzing</> : <>Analyze video <ArrowRight size={17}/></>}</button>
         </div>
         <div className="panel-foot">
-          <span><ShieldCheck size={15}/> Public links only</span>
+          <span><ShieldCheck size={15}/> Public pages and direct media links only</span>
           <span style={{display:"flex",gap:12,alignItems:"center"}}>
             <button type="button" onClick={pasteClipboard} disabled={clipboardBusy} style={subtleButton}>{clipboardBusy ? "Reading…" : <><Clipboard size={14}/> Paste from clipboard</>}</button>
             <button type="button" onClick={clearAll} style={subtleButton}>Clear</button>
@@ -215,14 +236,14 @@ export default function HomePage() {
     </section>
 
     <section className="supported-section" id="supported">
-      <div className="supported-copy"><div className="section-kicker">COMPATIBILITY</div><h2>One place for<br/><span>your video links.</span></h2><p>VideoGrabber uses yt-dlp to support a wide range of public video sources. Compatibility can vary by video, region, and changes made by each platform.</p></div>
+      <div className="supported-copy"><div className="section-kicker">COMPATIBILITY</div><h2>One place for<br/><span>your video links.</span></h2><p>VideoGrabber uses yt-dlp for public video pages and direct media links, including MP4, WebM, MOV, HLS, and DASH streams. Compatibility can vary by video, region, and changes made by each platform.</p></div>
       <div className="platform-grid">{platforms.map((p, i) => <div className="platform-tile" key={p}><span className="platform-symbol">{["♪","◎","f","𝕏","V","r","P","▶"][i]}</span><span>{p}</span><span className="tile-arrow">↗</span></div>)}<div className="platform-tile"><span className="platform-symbol"><FileVideo2/></span><span>Direct MP4 / WebM</span><span className="tile-arrow">↗</span></div><div className="platform-tile"><span className="platform-symbol"><FileAudio2/></span><span>MP3 / M4A</span><span className="tile-arrow">↗</span></div></div>
     </section>
 
     <section className="faq-section" id="faq"><div className="section-kicker">GOOD TO KNOW</div><h2>Frequently asked <span>questions.</span></h2>
       <div className="faq-list">
         <details><summary>How does VideoGrabber work?<ChevronDown/></summary><p>Paste a public video URL and select Analyze. The extraction service checks whether the source is supported and returns the formats it can access. Choose a quality to prepare a downloadable file.</p></details>
-        <details><summary>Which websites are supported?<ChevronDown/></summary><p>VideoGrabber uses yt-dlp and may work with compatible public videos from many services. Support is not guaranteed for every URL.</p></details>
+        <details><summary>Which links are supported?<ChevronDown/></summary><p>Public video pages supported by yt-dlp and direct media links such as MP4, WebM, MOV, HLS, or DASH may work. Support depends on the source exposing a downloadable stream; not every URL is guaranteed to work.</p></details>
         <details><summary>Can I download private or protected videos?<ChevronDown/></summary><p>No. VideoGrabber does not bypass DRM, login requirements, paywalls, private settings, or other access restrictions.</p></details>
         <details><summary>Can I choose 1080p or 4K?<ChevronDown/></summary><p>Available qualities depend on the original video and formats exposed by its source. The format selector only shows formats returned by the extractor.</p></details>
         <details><summary>Why does a download sometimes fail?<ChevronDown/></summary><p>Some sources restrict automated access, remove a format, or require media components that are unavailable. Try another available format or a different public source.</p></details>

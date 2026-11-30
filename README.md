@@ -1,6 +1,6 @@
 # VideoGrabber
 
-VideoGrabber is a Next.js frontend with a FastAPI + yt-dlp extraction service for publicly accessible video URLs users are authorized to save.
+VideoGrabber is a Next.js frontend with a FastAPI + yt-dlp extraction service for publicly accessible video URLs users are authorized to save. It accepts supported video pages and direct media links, including common MP4/WebM/MOV files and HLS/DASH streams; compatibility varies by source.
 
 ## Stack
 - Next.js App Router + TypeScript
@@ -35,7 +35,7 @@ On Windows activate with `.venv\\Scripts\\activate`.
 - `ALLOWED_ORIGINS`: comma-separated frontend origins.
 
 ## Download flow
-1. `POST /api/analyze` returns video metadata, curated video/audio presets, and raw non-DRM streams.
+1. `POST /api/analyze` validates a public HTTP(S) URL and returns video metadata, curated video/audio presets, and raw non-DRM streams. The extractor supports compatible video pages and direct media URLs, including URLs whose media type is reported by the source rather than encoded in the filename.
 2. `POST /api/prepare-download` validates the selected format and prepares the output in an isolated temporary directory.
 3. The API returns a short-lived single-use `ticket_url` and the sanitized output filename.
 4. `GET /api/file/{ticket_id}` streams the file and removes its temporary directory when the transfer ends. Unclaimed tickets expire after five minutes.
