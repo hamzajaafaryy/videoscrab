@@ -39,8 +39,13 @@ def _classify_download_error(exc: Exception) -> ExtractionError:
         return ExtractionError("This video link could not be found or has expired. Check the URL and try again.", "SOURCE_NOT_FOUND")
     if "sign in to confirm you're not a bot" in message or "confirm you're not a bot" in message:
         return ExtractionError("The source is temporarily blocking automated requests. Try again later.", "SOURCE_RATE_LIMITED")
-    if any(term in message for term in ("login required", "log in", "sign in", "authentication required", "cookies", "members-only", "private video", "not authorized", "http error 401", "http error 403")):
+    if any(term in message for term in ("login required", "log in", "sign in", "authentication required", "cookies", "members-only", "private video", "not authorized", "http error 401")):
         return ExtractionError("This video requires an account, permission, or access that VideoGrabber cannot provide.", "AUTHENTICATION_REQUIRED")
+    if "http error 403" in message:
+        return ExtractionError(
+            "The source refused this request. It may be blocking automated access or restricting availability; VideoGrabber cannot bypass those limits. Try another publicly accessible link.",
+            "SOURCE_ACCESS_DENIED",
+        )
     if any(term in message for term in ("timed out", "timeout", "connection reset", "connection refused", "temporary failure", "name or service not known", "network is unreachable", "http error 5")):
         return ExtractionError("The source could not be reached. Check the link and try again.", "NETWORK_ERROR")
     if "unsupported url" in message or "no suitable extractor" in message:
